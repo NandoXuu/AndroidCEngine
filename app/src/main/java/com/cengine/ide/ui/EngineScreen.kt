@@ -86,6 +86,15 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
     var zipFiles by remember { mutableStateOf(importFolders.zipFiles()) }
     var assetFolder by remember { mutableStateOf<AssetFolder?>(null) }
 
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        status = if (LaunchGate.isDefaultHome(context)) {
+            "Projeto ativo como launcher"
+        } else {
+            "O launcher não foi definido como padrão"
+        }
+    }
+
+
     fun validateProject(directory: File) {
         val result = loader.load(directory)
         issues = result.issues
@@ -159,14 +168,6 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
             "Assets importados: $imported"
         } else {
             "Assets importados: $imported · falhas: ${errors.joinToString()}"
-        }
-    }
-
-    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
-        status = if (LaunchGate.isDefaultHome(context)) {
-            "Projeto ativo como launcher"
-        } else {
-            "O launcher não foi definido como padrão"
         }
     }
 
