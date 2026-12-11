@@ -5,8 +5,11 @@ plugins {
 
 android {
     namespace = "com.cengine.ide"
-    compileSdk = 36
-
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId = "com.cengine.ide"
         minSdk = 29

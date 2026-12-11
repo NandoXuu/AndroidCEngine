@@ -4,8 +4,11 @@ plugins {
 
 android {
     namespace = "io.github.rosemoe.sora"
-    compileSdk = 36
-
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         minSdk = 23
         consumerProguardFiles("consumer-rules.pro")
