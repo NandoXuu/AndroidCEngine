@@ -38,6 +38,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.15.0")
     implementation("org.jruby.jcodings:jcodings:1.0.67")
     implementation("org.jruby.joni:joni:2.2.12")
+    implementation("io.github.rosemoe:oniguruma-native:0.24.7")
     implementation("org.snakeyaml:snakeyaml-engine:3.2")
     implementation("org.eclipse.jdt:org.eclipse.jdt.annotation:2.4.100")
 }
