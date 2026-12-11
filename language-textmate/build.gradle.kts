@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "io.github.rosemoe.sora.langs.textmate"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 23
