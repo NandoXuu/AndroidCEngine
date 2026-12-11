@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AndroidCEngine"
-include(":app")
+include(":app", ":editor", ":language-textmate")

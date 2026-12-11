@@ -1,19 +1,18 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.cengine.ide"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.cengine.ide"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0"
+        targetSdk = 37
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildFeatures {
@@ -24,20 +23,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation(platform("androidx.compose:compose-bom:2025.10.01"))
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
-    implementation(platform("io.github.Rosemoe.sora-editor:bom:0.22.2"))
-    implementation("io.github.Rosemoe.sora-editor:editor")
+    implementation(project(":editor"))
+    implementation(project(":language-textmate"))
 }

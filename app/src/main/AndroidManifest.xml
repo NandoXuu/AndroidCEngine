@@ -9,6 +9,7 @@
     </queries>
 
     <application
+        android:name=".EngineApplication"
         android:allowBackup="false"
         android:label="AndroidCEngine"
         android:supportsRtl="true"

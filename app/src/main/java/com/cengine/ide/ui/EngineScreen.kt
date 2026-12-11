@@ -1,5 +1,6 @@
 package com.cengine.ide.ui
 
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,11 +35,28 @@ import com.cengine.ide.model.LoadedProject
 import com.cengine.ide.model.ProjectIssue
 import com.cengine.ide.model.ProjectLayout
 import com.cengine.ide.model.UiNode
+import com.cengine.ide.project.AssetFolder
+import com.cengine.ide.project.ImportFolderStore
 import com.cengine.ide.project.ProjectFactory
 import com.cengine.ide.project.ProjectLoader
 import com.cengine.ide.project.ProjectPackager
+import com.cengine.ide.project.SafImporter
 import com.cengine.ide.render.ScreenPreview
 import java.io.File
+
+private val ZIP_MIME_TYPES = arrayOf(
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream",
+)
+
+private val ASSET_MIME_TYPES = arrayOf(
+    "image/*",
+    "font/*",
+    "application/x-font-ttf",
+    "application/x-font-otf",
+    "application/octet-stream",
+)
 
 @Composable
 fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
@@ -49,6 +67,8 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
     val factory = remember { ProjectFactory() }
     val packager = remember { ProjectPackager() }
     val store = remember { ActiveProjectStore(context) }
+    val importer = remember { SafImporter(context.contentResolver) }
+    val importFolders = remember { ImportFolderStore(context) }
 
     var projects by remember { mutableStateOf(listProjects(projectsDirectory)) }
     var selected by remember { mutableStateOf<File?>(null) }
@@ -62,33 +82,9 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
     var description by remember { mutableStateOf("") }
     var developer by remember { mutableStateOf("") }
     var version by remember { mutableStateOf("1.0.0") }
-
-    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
-        status = if (LaunchGate.isDefaultHome(context)) {
-            "Projeto ativo como launcher"
-        } else {
-            "O launcher não foi definido como padrão"
-        }
-    }
-
-    val previewScreen = preview
-    if (previewScreen != null) {
-        PreviewScreen(
-            screen = previewScreen,
-            onAction = { action -> context.performAction(action) },
-            onClose = { preview = null },
-        )
-        return
-    }
-
-    val editingFile = editing
-    if (editingFile != null) {
-        SourceEditor(file = editingFile) { saved ->
-            editing = null
-            status = if (saved) "Arquivo salvo: ${editingFile.name}" else "Não foi possível salvar"
-        }
-        return
-    }
+    var folderName by remember { mutableStateOf(importFolders.folderName()) }
+    var zipFiles by remember { mutableStateOf(importFolders.zipFiles()) }
+    var assetFolder by remember { mutableStateOf<AssetFolder?>(null) }
 
     fun validateProject(directory: File) {
         val result = loader.load(directory)
@@ -137,6 +133,83 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
             .onFailure { error -> status = "Erro ao empacotar: ${error.message}" }
     }
 
+    fun showImported(directory: File, message: String) {
+        projects = listProjects(projectsDirectory)
+        selected = directory
+        issues = loader.load(directory).issues
+        status = message
+    }
+
+    fun importZipFrom(source: Uri) {
+        runCatching { importer.extractProject(source, projectsDirectory, context.cacheDir) }
+            .onSuccess { created -> showImported(created, "Projeto importado: ${created.name}") }
+            .onFailure { error -> status = "Erro ao importar zip: ${error.message}" }
+    }
+
+    fun importAssetsTo(directory: File, uris: List<Uri>) {
+        var imported = 0
+        val errors = mutableListOf<String>()
+        uris.forEach { uri ->
+            runCatching { importer.importAsset(uri, directory, assetFolder) }
+                .onSuccess { imported++ }
+                .onFailure { error -> errors.add(error.message ?: "erro desconhecido") }
+        }
+        issues = loader.load(directory).issues
+        status = if (errors.isEmpty()) {
+            "Assets importados: $imported"
+        } else {
+            "Assets importados: $imported · falhas: ${errors.joinToString()}"
+        }
+    }
+
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        status = if (LaunchGate.isDefaultHome(context)) {
+            "Projeto ativo como launcher"
+        } else {
+            "O launcher não foi definido como padrão"
+        }
+    }
+
+    val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importZipFrom(uri)
+    }
+
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { importFolders.rememberFolder(uri) }
+                .onSuccess {
+                    folderName = importFolders.folderName()
+                    zipFiles = importFolders.zipFiles()
+                    status = "Pasta selecionada"
+                }
+                .onFailure { error -> status = "Não foi possível acessar a pasta: ${error.message}" }
+        }
+    }
+
+    val pickAssets = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val directory = selected
+        if (directory != null && uris.isNotEmpty()) importAssetsTo(directory, uris)
+    }
+
+    val previewScreen = preview
+    if (previewScreen != null) {
+        PreviewScreen(
+            screen = previewScreen,
+            onAction = { action -> context.performAction(action) },
+            onClose = { preview = null },
+        )
+        return
+    }
+
+    val editingFile = editing
+    if (editingFile != null) {
+        SourceEditor(file = editingFile) { saved ->
+            editing = null
+            status = if (saved) "Arquivo salvo: ${editingFile.name}" else "Não foi possível salvar"
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -146,6 +219,18 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
     ) {
         Text("AndroidCEngine", style = MaterialTheme.typography.headlineMedium)
         Text("Launcher ativo: ${activeDirectory?.name ?: "nenhum"}")
+
+        ImportSection(
+            folderName = folderName,
+            zipFiles = zipFiles,
+            projectSelected = selected != null,
+            assetFolder = assetFolder,
+            onAssetFolderChange = { folder -> assetFolder = folder },
+            onPickZip = { pickZip.launch(ZIP_MIME_TYPES) },
+            onPickFolder = { pickFolder.launch(null) },
+            onImportFolderZip = { file -> importZipFrom(file.uri) },
+            onPickAssets = { pickAssets.launch(ASSET_MIME_TYPES) },
+        )
 
         Text("Novo projeto", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
@@ -183,10 +268,7 @@ fun EngineScreen(root: File, onOpenHomeSettings: () -> Unit) {
                     runCatching {
                         factory.create(projectsDirectory, name, description, developer, version)
                     }.onSuccess { created ->
-                        projects = listProjects(projectsDirectory)
-                        selected = created
-                        issues = emptyList()
-                        status = "Projeto criado: ${created.name}"
+                        showImported(created, "Projeto criado: ${created.name}")
                     }.onFailure { error ->
                         status = "Erro ao criar: ${error.message}"
                     }
